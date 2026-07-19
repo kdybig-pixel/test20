@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지자체 신청 판정 결과</title>
+<style>
+  :root {
+    --ink: #1f2a24;
+    --paper: #f6f4ee;
+    --line: #d8d2c2;
+    --approve: #2f6f4e;
+    --approve-bg: #e6f0e9;
+    --reject: #9c3b2e;
+    --reject-bg: #f4e6e2;
+    --accent: #1f5c4a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 20px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 920px;
+  }
+  header {
+    border-bottom: 3px solid var(--ink);
+    padding-bottom: 16px;
+    margin-bottom: 28px;
+  }
+  h1 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+    margin: 0 0 6px 0;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #5c6b62;
+  }
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 16px 18px;
+  }
+  .card .label {
+    font-size: 12px;
+    color: #6b7a70;
+    margin-bottom: 6px;
+  }
+  .card .value {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .card.approve .value { color: var(--approve); }
+  .card.reject .value { color: var(--reject); }
+  .card.total .value { color: var(--accent); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    font-size: 14px;
+  }
+  thead th {
+    background: var(--ink);
+    color: #fff;
+    text-align: right;
+    padding: 10px 14px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  thead th:first-child { text-align: left; }
+  tbody td {
+    padding: 10px 14px;
+    text-align: right;
+    border-bottom: 1px solid var(--line);
+  }
+  tbody td:first-child { text-align: left; font-weight: 600; }
+  tbody tr:hover { background: #fbfaf6; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .badge.approve { color: var(--approve); background: var(--approve-bg); }
+  .badge.reject { color: var(--reject); background: var(--reject-bg); }
+
+  footer {
+    margin-top: 20px;
+    font-size: 12px;
+    color: #7a8a80;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>지자체 신청 판정 결과</h1>
+    <div class="subtitle">한도액 = 인구수 × 10 · 신청액이 한도액을 초과하면 반려, 이하이면 승인</div>
+  </header>
+
+  <div class="summary">
+    <div class="card approve">
+      <div class="label">승인 건수</div>
+      <div class="value" id="approveCount">-</div>
+    </div>
+    <div class="card reject">
+      <div class="label">반려 건수</div>
+      <div class="value" id="rejectCount">-</div>
+    </div>
+    <div class="card total">
+      <div class="label">승인 신청액 합계</div>
+      <div class="value" id="approveSum">-</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>지자체명</th>
+        <th>인구수</th>
+        <th>신청액</th>
+        <th>한도액</th>
+        <th>판정</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <footer>생성일: <span id="genDate"></span></footer>
+</div>
+
+<script>
+  const data = [
+    { "지자체명": "가람군", "인구수": 30000, "신청액": 250000 },
+    { "지자체명": "나봄시", "인구수": 45000, "신청액": 500000 },
+    { "지자체명": "다솔구", "인구수": 80000, "신청액": 600000 },
+    { "지자체명": "라윤시", "인구수": 60000, "신청액": 700000 },
+    { "지자체명": "마을군", "인구수": 25000, "신청액": 200000 },
+    { "지자체명": "바람시", "인구수": 100000, "신청액": 950000 },
+    { "지자체명": "사계구", "인구수": 55000, "신청액": 600000 },
+    { "지자체명": "아현시", "인구수": 70000, "신청액": 650000 },
+    { "지자체명": "자연군", "인구수": 40000, "신청액": 380000 },
+    { "지자체명": "차돌시", "인구수": 90000, "신청액": 880000 }
+  ];
+
+  const fmt = (n) => n.toLocaleString("ko-KR");
+
+  const tbody = document.getElementById("tableBody");
+  let approveCount = 0, rejectCount = 0, approveSum = 0;
+
+  data.forEach(row => {
+    const limit = row["인구수"] * 10;
+    const isApproved = row["신청액"] <= limit;
+    if (isApproved) {
+      approveCount++;
+      approveSum += row["신청액"];
+    } else {
+      rejectCount++;
+    }
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${row["지자체명"]}</td>
+      <td>${fmt(row["인구수"])}</td>
+      <td>${fmt(row["신청액"])}</td>
+      <td>${fmt(limit)}</td>
+      <td><span class="badge ${isApproved ? "approve" : "reject"}">${isApproved ? "승인" : "반려"}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("approveCount").textContent = approveCount + " 건";
+  document.getElementById("rejectCount").textContent = rejectCount + " 건";
+  document.getElementById("approveSum").textContent = fmt(approveSum) + " 원";
+  document.getElementById("genDate").textContent = new Date().toLocaleDateString("ko-KR");
+</script>
+</body>
+</html>
